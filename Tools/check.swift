@@ -88,6 +88,18 @@ import UniformTypeIdentifiers
         ok(lib.flush(), "saved"); let again = Library(); ok(again.folders == lib.folders && again.board(a.id).items == lib.board(a.id).items, "opens the same")
         lib.delete(b.id)
         try? Data("{oops".utf8).write(to: Files.boards.appendingPathComponent(s.id + ".json")); let hurt = Library(); ok(hurt.board(s.id).items.isEmpty && FileManager.default.fileExists(atPath: Files.url(sp!.file).path), "a broken board loses no pictures")
+        // Pictures older than a day are the ones the cleaning looks at.
+        let old = [FileAttributeKey.modificationDate: Date().addingTimeInterval(-3 * 86400)], fm = FileManager.default
+        func kept(_ x: Stored) -> Bool { fm.fileExists(atPath: Files.url(x.file).path) }
+        func age(_ x: Stored) { try? fm.setAttributes(old, ofItemAtPath: Files.url(x.file).path) }
+        age(sg!); _ = Library(); ok(kept(sg!), "nor at the next start")
+        let odd = Files.boards.appendingPathComponent(s.id + ".json"), aside = { (d: URL) in ((try? fm.contentsOfDirectory(at: d, includingPropertiesForKeys: nil)) ?? []).filter { $0.lastPathComponent.contains(".unreadable-") } }
+        for u in aside(Files.boards) { try? fm.removeItem(at: u) }
+        try? fm.removeItem(at: odd)
+        _ = Library(); ok(!kept(sg!), "unused pictures are cleaned up")
+        age(sj!); try? Data("{oops".utf8).write(to: Files.root.appendingPathComponent("library.json"))
+        let lost = Library(); lost.create("After"); lost.flush(); _ = Library()
+        ok(aside(Files.root).count == 1 && kept(sj!), "a broken library loses no pictures")
     }
 
     static func export(_ lib: Library, _ c: Canvas) async {

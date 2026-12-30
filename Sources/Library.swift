@@ -62,7 +62,6 @@ final class Library {
     @ObservationIgnored private var saving = false
     /// The open canvas, told when something arrives from outside.
     @ObservationIgnored weak var canvas: Canvas?
-    @ObservationIgnored private var broken = false
 
     private var index: URL { Files.root.appendingPathComponent("library.json") }
 
@@ -76,7 +75,6 @@ final class Library {
 
     /// A file that cannot be read is kept next to the new one, never overwritten.
     private func aside(_ u: URL) {
-        broken = true
         let to = u.deletingPathExtension().appendingPathExtension("unreadable-\(Int(Date().timeIntervalSince1970)).json")
         try? FileManager.default.moveItem(at: u, to: to)
     }
@@ -88,7 +86,11 @@ final class Library {
             try? FileManager.default.removeItem(at: file(f.id))
             folders.removeAll { $0.id == f.id }
         }
-        guard !broken, FileManager.default.fileExists(atPath: index.path) else { return }
+        guard FileManager.default.fileExists(atPath: index.path) else { return }
+        // A file that was set aside, now or at an earlier start, may still name pictures: then nothing is cleaned.
+        for d in [Files.root, Files.boards] {
+            guard let names = try? FileManager.default.contentsOfDirectory(atPath: d.path), !names.contains(where: { $0.contains(".unreadable-") }) else { return }
+        }
         var used = Set<String>()
         for f in folders {
             guard FileManager.default.fileExists(atPath: file(f.id).path) else { continue }
