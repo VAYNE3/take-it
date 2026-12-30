@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Take It",
+  "version": "1.0",
+  "description": "Right-click any picture and put it in a Take It folder on this Mac.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuILmxG9OfPta6NxC7Y81yjge/bAGm2vJw5pxJwLCa5abtnSJA94AWGz56mZWbAeOyMNh0WDDUpVOGOBPgJnt4M1nRSy9DPjfaWKXrxhrn7yzg3bvdoR/iusDPbE9CcVcyX1Oua3NWX291LSKnjA1+ys7OrwsKBedx0AbnlQoE8HiyPxSI1mVV2gb8JpX9ZKUVni1jQWUM46s61IJWKuK27rDfzCT4ncB40iENUXwPsPYbxZVv1FBA0TepBB/HOf82vZ0AHwpWVxmVgr28S+JakbAGq6z2+b0qFO+126vqDAdKEqeyE9lSQJki8wuVUBCr8FUGZMcNzOeO2hig6u1xwIDAQAB",
+  "minimum_chrome_version": "120",
+  "permissions": ["contextMenus", "scripting", "storage", "declarativeNetRequestWithHostAccess"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "worker.js" },
+  "content_scripts": [{ "matches": ["<all_urls>"], "js": ["panel.js", "page.js"], "all_frames": true, "match_about_blank": true, "run_at": "document_start" }],
+  "action": { "default_title": "Take It folders", "default_popup": "popup.html" },
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" }
+}

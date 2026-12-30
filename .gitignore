@@ -1,0 +1,7 @@
+build/
+.DS_Store
+*.log
+.env
+.env.*
+# exported conversations stay on this Mac
+Chats/
