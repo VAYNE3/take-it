@@ -11,9 +11,10 @@ Commands: `./build.sh install` puts the only copy in /Applications. `Tools/check
 
 Data: `~/Library/Application Support/Take It`. Deleted folders stay 30 days (right-click the first screen, Recently deleted).
 
-## Where things stand (1.1, 31 December 2026)
+## Where things stand (1.1.1, 31 December 2026)
 
 - 1.0: folders with subfolders, the board, the extension for Chrome and Opera Air. 1.1: Save all, or Save with a number when pictures are selected (Cmd-S). It asks for a place and makes a folder there with the board's name, holding the original files (crops and black and white are not applied). An existing folder is never touched, the next one gets a number.
+- 1.1.1: when a library or board file cannot be read, the pictures it names are no longer cleaned up at the next start.
 - Checked automatically: storage, folders, board, saving, and the extension in the real Chrome and Opera Air. Not checked: a real click on the browser's own right-click menu, Pinterest and ArtStation (they refused the automated browser).
 - Not in it, compared with PureRef: drawing on the board, click-through windows.
 - The code is in the private GitHub repository `VAYNE3/take-it` since 31 December 2026.
