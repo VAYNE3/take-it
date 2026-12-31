@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Take It: mood boards for Mac</title>
+<meta name="description" content="Right-click any picture in your browser and it lands in a folder on your Mac. Open the folder and it is a board. Free, for macOS 15 or later.">
+<meta property="og:title" content="Take It"><meta property="og:description" content="Right-click any picture. It lands in a folder on your Mac, and every folder is a board."><meta property="og:image" content="https://vayne3.github.io/take-it/card.jpg"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="name" href="#top"><img src="icon.png" alt="" width="34" height="34">Take It</a>
+  <nav><a href="#browsers">Browsers</a><a href="#install">Install</a><a href="https://github.com/VAYNE3/take-it">GitHub</a></nav>
+</header>
+
+<main id="top">
+<section class="hero" aria-label="Take It">
+  <div class="say">
+    <h1><span>See a picture,</span> take it</h1>
+    <p>Right-click any picture in your browser and it lands in a folder on your Mac. Open the folder and it is a board.</p>
+    <div class="row"><a class="pill ink" href="https://github.com/VAYNE3/take-it/releases/latest/download/Take-It.zip">Download for Mac</a><span class="fine">Free. macOS 15 or later.</span></div>
+  </div>
+  <div class="board" id="board" aria-label="A board you can play with"></div>
+  <div class="dock" role="toolbar" aria-label="Board">
+    <button id="mess">Scatter</button><button id="gray" aria-pressed="false">Black and white</button><button id="tidy" class="on">Arrange</button>
+  </div>
+</section>
+
+<section class="wide" id="folders">
+  <div class="head"><h2><span>Right-click one above,</span> then look here</h2><p id="how">That is the real panel from the extension. What you save shows up in these folders, on this page only.</p></div>
+  <div class="shelf" id="shelf"></div>
+</section>
+
+<section class="wide board-shot">
+  <div class="head"><h2><span>Inside a folder,</span> a board</h2><p>Drag, turn, crop, flip, pick a colour, write a note. GIFs and short clips play. Arrange puts everything back in rows.</p></div>
+  <img class="shot" src="board.webp" width="2240" height="1520" loading="lazy" alt="A Take It board called Lighting with fourteen pictures in tidy rows">
+</section>
+
+<section class="wide facts">
+  <div class="fact"><b>Original files</b><p>It fetches the largest version the site keeps, not the small one on screen. Save a whole board back to a normal folder with one button.</p></div>
+  <div class="fact"><b>Folders in folders</b><p>Make one from the app or straight from the right-click panel. Deleted folders can come back for 30 days.</p></div>
+  <div class="fact"><b>Stays on top</b><p>Keep the board above your other windows while you draw, model or edit.</p></div>
+  <div class="fact"><b>Easy on the battery</b><p>A still board uses no processor time. Moving pictures stop when you cannot see them.</p></div>
+  <div class="fact"><b>Only on your Mac</b><p>No account, no cloud, no tracking. The one thing it asks the internet is whether there is a new version.</p></div>
+  <div class="fact"><b>Updates itself</b><p>New versions arrive by themselves and are checked before they open. You can turn this off in the menu.</p></div>
+</section>
+
+<section class="wide split" id="browsers">
+  <div><h2><span>Pick your browser,</span> set it up once</h2><p class="fine" style="max-width:34ch">One extension for Chrome, Firefox and every browser built like Chrome. It comes inside the app, or as its own download.</p>
+  <a class="pill" href="https://github.com/VAYNE3/take-it/releases/latest/download/Take-It-Extension.zip">Download the extension</a></div>
+  <div>
+    <div class="tabs" role="tablist" aria-label="Browser">
+      <button role="tab" aria-selected="true" aria-controls="steps" data-b="chromium" data-p="chrome://extensions">Chrome</button><button role="tab" aria-selected="false" aria-controls="steps" data-b="chromium" data-p="opera://extensions" data-o>Opera</button><button role="tab" aria-selected="false" aria-controls="steps" data-b="chromium" data-p="edge://extensions">Edge</button><button role="tab" aria-selected="false" aria-controls="steps" data-b="chromium" data-p="brave://extensions">Brave</button><button role="tab" aria-selected="false" aria-controls="steps" data-b="chromium" data-p="arc://extensions">Arc</button><button role="tab" aria-selected="false" aria-controls="steps" data-b="chromium" data-p="vivaldi://extensions">Vivaldi</button><button role="tab" aria-selected="false" aria-controls="steps" data-b="firefox">Firefox</button><button role="tab" aria-selected="false" aria-controls="steps" data-b="safari">Safari</button>
+    </div>
+    <ol id="steps" role="tabpanel" aria-live="polite"></ol>
+  </div>
+</section>
+
+<section class="wide split" id="install">
+  <div><h2><span>Four steps,</span> then it is yours</h2></div>
+  <ol>
+    <li>Open the download and move Take It to your Applications folder.</li>
+    <li>Open it. The first time, macOS says it cannot check the app, because it is not registered with Apple. Press Done.</li>
+    <li>Go to System Settings, Privacy &amp; Security, scroll down and press Open Anyway.</li>
+    <li>Press Connect browser in the app. After that, updates look after themselves.</li>
+  </ol>
+</section>
+
+<section class="last">
+  <img src="icon.png" alt="" width="96" height="96">
+  <h2><span>Next good picture,</span> take it</h2>
+  <a class="pill ink" href="https://github.com/VAYNE3/take-it/releases/latest/download/Take-It.zip">Download for Mac</a>
+</section>
+</main>
+<footer><span>Take It, by VAYNE</span><a href="https://github.com/VAYNE3/take-it/releases">All versions</a><a href="https://github.com/VAYNE3/take-it/issues">Report a problem</a></footer>
+<script src="page.js"></script><script src="panel.js"></script>
+</body>
+</html>
