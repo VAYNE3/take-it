@@ -1,16 +1,37 @@
 // Listens for the browser extension, on this Mac only. Nothing runs between requests.
-import Foundation
+import AppKit
 import Network
 
 @MainActor
 final class Server {
     /// The extension's fixed identity. Browsers fill in Origin themselves, so a web page cannot pretend to be it.
     static let origin = "chrome-extension://ohdgghchinnfhbmfbfijpigddeojnkgk"
+    /// Firefox gives every installation its own address, so that one is approved once by the user.
+    static func firefox(_ o: String) -> Bool { o.wholeMatch(of: #/moz-extension://[0-9a-f-]{36}/#) != nil }
     static let limit = 120 << 20
     static let ports: [UInt16] = ProcessInfo.processInfo.environment["TAKEIT_PORT"].flatMap(UInt16.init).map { [$0] } ?? [47615, 47616, 47617]
     private var listener: NWListener?
     private unowned let lib: Library
     init(_ lib: Library) { self.lib = lib; start(0) }
+
+    /// Asks the user about a new Firefox. Replaced in the checks.
+    var ask: () -> Bool = {
+        let a = NSAlert(); a.messageText = "Connect Firefox to Take It?"
+        a.informativeText = "An add-on in Firefox wants to see your folders and put pictures in them. Allow it only if you just installed the Take It add-on."
+        a.addButton(withTitle: "Connect"); a.addButton(withTitle: "Not now"); NSApp.activate()
+        return a.runModal() == .alertFirstButtonReturn
+    }
+    private var refused: Set<String> = [], asking = false
+    private func allowed(_ o: String) -> Bool {
+        if o == Server.origin { return true }
+        guard Server.firefox(o) else { return false }
+        if lib.firefox.contains(o) { return true }
+        guard !refused.contains(o), !asking else { return false }
+        // The question waits outside this request, which would give up first.
+        asking = true
+        DispatchQueue.main.async { MainActor.assumeIsolated { if self.ask() { self.lib.firefox.insert(o) } else { self.refused.insert(o) }; self.asking = false } }
+        return false
+    }
 
     private func start(_ n: Int) {
         guard n < Server.ports.count else { return }
@@ -38,7 +59,7 @@ final class Server {
                 if let d { all.append(d) }
                 if head == nil, let r = all.range(of: Data("\r\n\r\n".utf8)) {
                     guard let h = self.parse(all[all.startIndex..<r.lowerBound]) else { return self.send(c, 400, ["error": "bad request"]) }
-                    if h.fields["origin"] != Server.origin || h.fields["host"]?.hasPrefix("127.0.0.1:") != true { return self.send(c, 403, ["error": "not allowed"]) }
+                    guard h.fields["host"]?.hasPrefix("127.0.0.1:") == true, let o = h.fields["origin"], self.allowed(o) else { return self.send(c, 403, ["error": "Say yes to Firefox in the Take It app, then try again"]) }
                     if h.length > Server.limit { return self.send(c, 413, ["error": "too big"]) }
                     if h.method == "OPTIONS" { return self.send(c, 200, [:]) }
                     head = h; all = Data(all[r.upperBound...])
@@ -88,7 +109,7 @@ final class Server {
             return send(c, 200, ["saved": true, "already": had, "folders": await state()])
         default: return send(c, 404, ["error": "unknown"])
         }
-        send(c, 200, ["folders": await state()])
+        send(c, 200, ["folders": await state(), "extension": Browser.version])
     }
 
     private var chips: [String: String] = [:]

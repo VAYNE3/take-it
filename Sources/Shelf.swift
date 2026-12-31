@@ -30,6 +30,7 @@ struct Shelf: View {
         .overlay(alignment: .top) {
             HStack(spacing: 6) {
                 Spacer()
+                if let v = Shared.updater.ready { Pill(text: "Restart for \(v)", icon: "arrow.down") { Shared.updater.restart() } }
                 if !browser { Pill(text: "Connect browser", icon: "puzzlepiece.extension") { connect = true } }
                 Dot(icon: "plus", name: "New folder", on: true) { lib.renaming = lib.create().id }
             }.padding(.horizontal, 18).padding(.top, 14).background(alignment: .top) { Handle().frame(height: 50) }

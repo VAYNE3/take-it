@@ -1,5 +1,6 @@
 // Checks for Take It. Run Tools/check.sh.
 import SwiftUI
+import CryptoKit
 import ImageIO
 import UniformTypeIdentifiers
 
@@ -29,7 +30,9 @@ import UniformTypeIdentifiers
     static func shot(_ n: String) async {
         await wait(0.9)
         let v = win.contentView!; v.layoutSubtreeIfNeeded()
-        let r = v.bitmapImageRepForCachingDisplay(in: v.bounds)!
+        let k = CommandLine.arguments[1] == "demo" ? 2 : 1, r = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(v.bounds.width) * k, pixelsHigh: Int(v.bounds.height) * k, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        r.size = v.bounds.size
+        if k == 2 { func sharp(_ l: CALayer) { l.contentsScale = 2; if let c = l.contents, CFGetTypeID(c as CFTypeRef) != CGImage.typeID { l.setNeedsDisplay() }; l.sublayers?.forEach(sharp) }; v.subviews.forEach { $0.layer.map(sharp) } }
         v.cacheDisplay(in: v.bounds, to: r)
         try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "build/shots/\(n).png"))
     }
@@ -53,15 +56,29 @@ import UniformTypeIdentifiers
 
     static func run() async {
         setvbuf(stdout, nil, _IOLBF, 0)
-        let lib = Library(), server = Server(lib); _ = server
+        let lib = Library(), server = Server(lib)
         win = NSWindow(contentRect: NSRect(x: -4000, y: -4000, width: 1120, height: 760), styleMask: [.borderless], backing: .buffered, defer: false)
         win.appearance = NSAppearance(named: .aqua)
         win.contentView = NSHostingView(rootView: Root().environment(lib)); win.orderFrontRegardless()
         switch CommandLine.arguments[1] {
-        case "files": await files(lib)
-        case "browser": await browser(lib)
+        case "files": await files(lib); await updates()
+        case "demo": await demo(lib)
+        case "browser": await browser(lib, server)
         default: await board(lib)
         }
+    }
+
+    /// The screens for the web page, filled from a folder of pictures: check demo <folder>
+    static func demo(_ lib: Library) async {
+        let u = ((try? FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: CommandLine.arguments[2]), includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "jpg" }.sorted { $0.path < $1.path }
+        var all: [Item] = []
+        for x in u { if let d = try? Data(contentsOf: x), let s = await Files.store(d) { all.append(Item(s)) } }
+        func fill(_ n: String, _ pick: [Int], in p: String? = nil) -> String { let f = lib.create(n, in: p); lib.add(pick.map { var i = all[$0 % all.count]; i.id = UUID().uuidString; return i }, to: f.id); return f.id }
+        let light = fill("Lighting", [2, 4, 5, 0, 8, 6, 1, 14, 12, 3, 7, 15, 10, 13]); _ = fill("Night", [8, 14, 4], in: light); _ = fill("Golden hour", [5, 2], in: light)
+        for (n, p) in [("Architecture", [10, 5, 3, 14, 1]), ("Sculpture", [7, 13, 15, 6]), ("Colour", [15, 1, 4, 13]), ("Landscape", [2, 9]), ("Forms", [11, 6, 0, 8]), ("Posters", [12, 3, 13])] { _ = fill(n, p) }
+        await wait(1); await shot("demo-shelf")
+        lib.open = light; await wait(1); let c = lib.canvas!; c.arrange(); c.fitAll(); await wait(1); await shot("demo-board")
+        c.selected = Set(c.items.prefix(2).map(\.id)); await shot("demo-selected")
     }
 
     static func files(_ lib: Library) async {
@@ -113,13 +130,32 @@ import UniformTypeIdentifiers
         lib.toast = .init(text: "2 pictures saved in Lighting", show: two.folder)
     }
 
-    static func browser(_ lib: Library) async {
+    static func updates() async {
+        print("Updates")
+        let k = Curve25519.Signing.PrivateKey(), pub = k.publicKey.rawRepresentation.base64EncodedString()
+        let one = Release(version: "9.0", sha256: "00", system: "15.0"), d = try! JSONEncoder().encode(one)
+        func pack(_ r: Data, _ s: Data) -> Data { try! JSONEncoder().encode(Release.Signed(release: r, signature: s)) }
+        let sig = try! k.signature(for: d)
+        ok(Release.read(pack(d, sig), key: pub) == one, "a signed release is read")
+        ok(Release.read(pack(Data(String(decoding: d, as: UTF8.self).replacingOccurrences(of: "9.0", with: "9.1").utf8), sig), key: pub) == nil, "a changed one is refused")
+        ok(Release.read(pack(d, sig)) == nil && Release.read(Data("<html>".utf8)) == nil, "another key or a web page is refused")
+        ok(Release.newer("1.10.0", than: "1.9.9") && !Release.newer("1.2.0", than: "1.2.0") && !Release.newer("1.1.9", than: "1.2.0"), "newer means newer")
+        ok(one.fits && !Release(version: "9", sha256: "", system: "99.0").fits, "a release for a later macOS waits")
+        ok(await Updater.unpack(Data("not it".utf8), one) == nil, "a file with another sum is refused")
+    }
+
+    static func browser(_ lib: Library, _ server: Server) async {
         let png = enc([pic(1, 900, 600)], .png), jpg = enc([pic(2, 600, 900)], .jpeg), gif = enc((0..<6).map { pic($0, 300, 200) }, .gif)
         let sp = await Files.store(png), sj = await Files.store(jpg), sg = await Files.store(gif)
         let a = lib.create("Lighting"), b = lib.create("Characters"), s = lib.create("Night", in: a.id); lib.add([Item(sj!)], to: s.id); lib.take([lib.board(s.id).items[0].id], from: s.id)
         print("Browser")
         var r = await ask("/state", origin: nil); ok(r.0 == 403, "no origin refused")
         r = await ask("/state", origin: "https://example.com"); ok(r.0 == 403, "web page refused")
+        let fox = "moz-extension://0f8fad5b-d9cb-469f-a165-70867728950e"; var asked = 0
+        server.ask = { asked += 1; return false }
+        r = await ask("/state", origin: fox); await wait(0.1); let r2 = await ask("/state", origin: fox); ok(r.0 == 403 && r2.0 == 403 && asked == 1, "Firefox waits for a yes, and a no is final")
+        lib.firefox = [fox]; r = await ask("/state", origin: fox); ok(r.0 == 200, "Firefox after a yes")
+        r = await ask("/state", origin: fox + ".example.com"); ok(r.0 == 403 && asked == 1, "an address that only looks like Firefox")
         r = await ask("/state", method: "GET"); ok(r.0 == 405, "only POST")
         r = await ask("/state"); ok(r.0 == 200 && (r.1["folders"] as? [Any])?.count == 3, "folder list")
         r = await ask("/add?folder=\(b.id)&page=https%3A%2F%2Fexample.com%2Fa", png); ok(r.0 == 200 && lib.folder(b.id)?.count == 1, "add")
@@ -140,7 +176,7 @@ import UniformTypeIdentifiers
     }
 
     static func board(_ lib: Library) async {
-        let root = win.contentView; win.setContentSize(NSSize(width: 500, height: 480)); win.contentView = NSHostingView(rootView: ConnectSheet().environment(lib)); await shot("0-connect")
+        let root = win.contentView; win.setContentSize(NSSize(width: 500, height: 480)); win.contentView = NSHostingView(rootView: ConnectSheet(list: Browser.kinds).environment(lib)); await shot("0-connect")
         win.contentView = root; win.setContentSize(NSSize(width: 1120, height: 760))
         await shot("1-empty-shelf")
         let png = enc([pic(1, 900, 600)], .png), jpg = enc([pic(2, 600, 900)], .jpeg), gif = enc((0..<6).map { pic($0, 300, 200) }, .gif)

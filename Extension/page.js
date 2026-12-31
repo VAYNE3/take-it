@@ -1,9 +1,9 @@
 // Runs in every page. Finds the real picture under the pointer and hands it over when asked.
 (() => {
-  if (globalThis.__takeit) return
-  globalThis.__takeit = true
+  if (globalThis.__takeit?.()) return
   let last = null, sent = 'image', timer = 0, lastX = 0, lastY = 0
   const alive = () => { try { return !!chrome.runtime?.id } catch { return false } }
+  globalThis.__takeit = alive
 
   /** Everything under a point, top first, looking inside web components too. */
   function stack(x, y, root = document, out = []) {
@@ -106,6 +106,7 @@
       c.getContext('2d').drawImage(v, 0, 0)
       return c.toDataURL('image/png')
     },
+    open() { return !!document.getElementById('take-it-panel') },
     pick(m) { return self === top ? !!TakeItPanel.open(m.job) : false }
   }
   chrome.runtime.onMessage.addListener((m, from, reply) => {

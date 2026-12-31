@@ -1,12 +1,12 @@
 // Drives a real browser with a throwaway profile, the real extension and the real app on test data.
-// node Tools/browser.mjs <browser binary> <name> <app port is always 47615>
+// node Tools/browser.mjs <browser binary> <name>, with TAKEIT_EXT set by browser.sh
 import { spawn } from 'node:child_process'
 import http from 'node:http'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import zlib from 'node:zlib'
-const [bin, tag] = process.argv.slice(2), here = path.resolve(import.meta.dirname, '..'), out = here + '/build/shots'
+const [bin, tag, part] = process.argv.slice(2), here = path.resolve(import.meta.dirname, '..'), out = here + '/build/shots'
 const wait = ms => new Promise(r => setTimeout(r, ms))
 let bad = 0; const ok = (c, n, x = '') => { console.log(c ? '  ok ' : 'FAIL ', n, c ? '' : x); if (!c) bad++ }
 const salt = tag.length * 7
@@ -24,7 +24,7 @@ const page = () => `<!doctype html>${css}<title>t</title>
 <img id=plain src="/p/plain" style="left:0;top:0"><a href="/elsewhere"><img src="/p/over" style="left:210px;top:0"><div id=over style="left:210px;top:0"></div></a>
 <div id=back style="left:420px;top:0;background:url(/p/back) center/cover"></div><img id=broken src="/html.jpg" style="left:630px;top:0">
 <img id=guard src="http://localhost:${port}/guard" style="left:0;top:160px"><img id=set src="/p/small" srcset="/p/small 200w, /p/large 1600w" sizes="100px" style="left:210px;top:160px">
-<img id=odd src="/p/odd" srcset="/p/odd 1x, /p/wrong 8x" style="left:420px;top:160px"><img id=blob style="left:630px;top:160px">
+<img id=odd src="/p/odd" srcset="/p/odd 2x, /p/wrong 8x" style="left:420px;top:160px"><img id=blob style="left:630px;top:160px">
 <iframe id=frame src="http://localhost:${port}/frame" style="left:0;top:320px"></iframe><div id=shadow style="left:210px;top:320px"></div>
 <video id=video src="/v.mp4" muted loop autoplay playsinline style="left:420px;top:320px;object-fit:fill"></video><div id=text style="left:630px;top:320px">Only words here</div>
 <script>document.body.addEventListener('keydown',()=>window.keys=(window.keys||0)+1);fetch('/p/shadow').then(r=>r.blob()).then(b=>{document.getElementById('blob').src=URL.createObjectURL(new Blob([b,'x'],{type:'image/png'}))})
@@ -52,11 +52,11 @@ const cdp = (method, params = {}, sessionId) => new Promise((a, b) => { pend.set
 const attach = async id => (await cdp('Target.attachToTarget', { targetId: id, flatten: true })).sessionId
 const run = async (s, e) => { const r = await cdp('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }, s); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description); return r.result.value }
 
-try {
-  console.log(tag, (await cdp('Browser.getVersion')).product)
+async function all() {
+  console.log(tag, part || '', (await cdp('Browser.getVersion')).product)
   // Opened before the extension exists, to prove old tabs work without a reload.
   const old = (await cdp('Target.createTarget', { url: base + '/old' })).targetId; await wait(700)
-  const { id } = await cdp('Extensions.loadUnpacked', { path: here + '/Extension' }); ok(id === 'ohdgghchinnfhbmfbfijpigddeojnkgk', 'extension loads with its fixed identity', id)
+  const { id } = await cdp('Extensions.loadUnpacked', { path: process.env.TAKEIT_EXT }); ok(id === 'ohdgghchinnfhbmfbfijpigddeojnkgk', 'extension loads with its fixed identity', id)
   await wait(900)
   const w = (await cdp('Target.getTargets')).targetInfos.find(t => t.type === 'service_worker' && t.url.includes(id)), sw = await attach(w.targetId); await cdp('Runtime.enable', {}, sw)
   await cdp('Target.activateTarget', { targetId: old }); let s = await attach(old); await cdp('Runtime.enable', {}, s); await cdp('Page.enable', {}, s)
@@ -81,6 +81,25 @@ try {
       await run(sw, `(async()=>{const t=(await chrome.tabs.query({active:true})).find(t=>t.url.startsWith('http'));await take({frameId:${fid},srcUrl:${JSON.stringify(src || undefined)},pageUrl:t.url},t)})()`)
     }
     return st
+  }
+  if (part === 'renew') {
+    // Developer mode is on for everyone who loads the extension from a folder. The empty profile starts without it.
+    const x = (await cdp('Target.createTarget', { url: 'chrome://extensions' })).targetId; await wait(1200)
+    ok(await run(await attach(x), 'chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true }).then(() => chrome.developerPrivate.getProfileConfiguration()).then(c => c.inDeveloperMode)'), 'developer mode')
+    await cdp('Target.closeTarget', { targetId: x }); await cdp('Target.activateTarget', { targetId: old })
+  // A newer copy from the app: the browser loads it by itself, and the tabs that were open keep working.
+    await run(sw, "renew('9.9.9')"); ok(await until(async () => !(await cdp('Target.getTargets')).targetInfos.some(t => t.targetId === w.targetId), 9000), 'loads itself again for a new version')
+    // The first message from the page wakes the new worker.
+    await wait(1500); await move(310, 75); await wait(200); await move(100, 75)
+    const w2 = await until(async () => (await cdp('Target.getTargets')).targetInfos.find(t => t.type === 'service_worker' && t.url.includes(id) && t.targetId !== w.targetId), 6000)
+    ok(!!w2, 'comes back'); await wait(900)
+    if (w2) {
+      const s2 = await attach(w2.targetId)
+      ok(await run(s2, "chrome.tabs.query({}).then(async l=>{for(const t of l)if(t.url?.endsWith('/old'))return await chrome.tabs.sendMessage(t.id,{do:'open'},{frameId:0})===false})"), 'old tabs work after it')
+      await run(s2, "renew('9.9.9')"); await wait(5000)
+      ok((await cdp('Target.getTargets')).targetInfos.some(t => t.targetId === w2.targetId), 'only once per version')
+    }
+    ok(logs.length === 0, 'no errors in the console', logs.join('\n')); console.log(bad ? `${bad} FAILED` : 'ALL GOOD'); return stop(bad ? 1 : 0)
   }
   const f = await app(`app('/new',{name:'${tag} folder'})`); const F = f.id
   const save = async (want, name) => {
@@ -135,5 +154,6 @@ try {
   await cdp('Emulation.setDeviceMetricsOverride', { width: 320, height: 460, deviceScaleFactor: 2, mobile: false }, s); await wait(300)
   fs.writeFileSync(`${out}/popup-${tag}.png`, Buffer.from((await cdp('Page.captureScreenshot', {}, s)).data, 'base64'))
   ok(logs.length === 0, 'no errors in the console', logs.join('\n'))
-} catch (e) { ok(false, 'stopped', e.stack) }
-console.log(bad ? `${bad} FAILED` : 'ALL GOOD'); stop(bad ? 1 : 0)
+  console.log(bad ? `${bad} FAILED` : 'ALL GOOD'); stop(bad ? 1 : 0)
+}
+all().catch(e => { ok(false, 'stopped', e.stack); stop(1) })

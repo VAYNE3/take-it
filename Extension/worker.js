@@ -20,9 +20,26 @@ async function app(path, body) {
     } catch { continue }
     port = p
     if (!r.ok) return { error: j.error || 'Something went wrong' }
+    if (j.extension) renew(j.extension)
     return j
   }
   return { closed: true, error: 'Take It is not open' }
+}
+
+// The app brings a newer copy of this folder with every update. Loading it again makes the browser use it.
+// Once per version, for a browser that loaded another copy, and never while a folder list is open.
+let renewing = 0
+async function renew(v) {
+  if (v === chrome.runtime.getManifest().version || !chrome.runtime.getURL('').startsWith('chrome-extension:')) return
+  if ((await chrome.storage.local.get('renewed')).renewed === v) return
+  clearTimeout(renewing)
+  renewing = setTimeout(async () => {
+    const pages = await chrome.runtime.getContexts({ contextTypes: ['POPUP', 'TAB'] }), tabs = await chrome.tabs.query({ active: true })
+    const open = await Promise.all(tabs.map(t => chrome.tabs.sendMessage(t.id, { do: 'open' }, { frameId: 0 }).catch(() => false)))
+    if (pages.length || open.some(Boolean)) return renew(v)
+    await chrome.storage.local.set({ renewed: v })
+    chrome.runtime.reload()
+  }, 4000)
 }
 
 // The right-click item. By itself it shows on pictures only. When the page puts something over a picture,

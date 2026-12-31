@@ -55,7 +55,9 @@ final class Library {
     var renaming: String?
     var toast: Toast?
     var browserSeen: Date? { didSet { if oldValue == nil, ProcessInfo.processInfo.environment["TAKEIT_DATA"] == nil { UserDefaults.standard.set(true, forKey: "browser") } } }
-    struct Toast: Equatable { var id = UUID(); var text: String; var undo: String?; var show: URL? }
+    struct Toast: Equatable { var id = UUID(); var text: String; var undo: String?; var show: URL?; var restart = false }
+    /// The Firefox installations the user said yes to.
+    var firefox = Set(UserDefaults.standard.stringArray(forKey: "firefox") ?? []) { didSet { if ProcessInfo.processInfo.environment["TAKEIT_DATA"] == nil { UserDefaults.standard.set(Array(firefox), forKey: "firefox") } } }
 
     @ObservationIgnored private var boards: [String: Board] = [:]
     @ObservationIgnored private var dirty: Set<String> = []
